@@ -1,6 +1,6 @@
 import { Linking, Platform } from 'react-native';
 
-import { getPhotoUrl } from './supabase';
+import { getPhotoUrl } from './photo-urls';
 
 /** "Sunset at Tuyền Lâm" → "sunset-at-tuyen-lam" */
 export function safeFileName(text: string) {
@@ -24,7 +24,7 @@ export function safeFileName(text: string) {
  * - Native app: opens the photo in the browser, where it can be saved.
  */
 export async function downloadPhoto(path: string, name: string) {
-  const url = await getPhotoUrl(path);
+  const url = await getPhotoUrl(path, 'full');
   if (!url) throw new Error('Could not get the photo link.');
   const fileName = `${safeFileName(name)}.jpg`;
 

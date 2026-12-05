@@ -27,17 +27,3 @@ export const supabase =
     : null;
 
 export const PHOTO_BUCKET = 'photos';
-
-// Signed URLs for private photos, cached for ~50 minutes.
-const urlCache = new Map<string, { url: string; expires: number }>();
-
-export async function getPhotoUrl(path: string): Promise<string | null> {
-  if (/^(https?:|data:|blob:|file:)/.test(path)) return path;
-  if (!supabase) return null;
-  const hit = urlCache.get(path);
-  if (hit && hit.expires > Date.now()) return hit.url;
-  const { data, error } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(path, 60 * 60);
-  if (error || !data) return null;
-  urlCache.set(path, { url: data.signedUrl, expires: Date.now() + 50 * 60 * 1000 });
-  return data.signedUrl;
-}

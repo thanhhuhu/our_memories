@@ -75,7 +75,7 @@ export function OnThisDay() {
 function Card({ memory, label, onPress }: { memory: Memory; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}>
-      <MemoryPhoto path={memory.photos[0]} tone={memory.tone} radius={0} iconSize={32} style={StyleSheet.absoluteFill} />
+      <MemoryPhoto path={memory.photos[0]} size="full" tone={memory.tone} radius={0} iconSize={32} style={StyleSheet.absoluteFill} />
       <LinearGradient
         colors={['rgba(61,44,46,0)', 'rgba(61,44,46,0.65)']}
         locations={[0.35, 1]}

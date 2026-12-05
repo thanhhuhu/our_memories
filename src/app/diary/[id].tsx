@@ -85,7 +85,7 @@ export default function DiaryEntryScreen() {
                 style={entry.photos.length === 1 ? styles.single : styles.cell}
                 onPress={() => router.push({ pathname: '/viewer/[id]', params: { id: entry.id, index: String(i), kind: 'entry' } })}
                 accessibilityLabel="Open photo full screen">
-                <MemoryPhoto path={p} tone="rose" radius={16} style={{ width: '100%', height: '100%' }} />
+                <MemoryPhoto path={p} size={entry.photos.length === 1 ? 'full' : 'thumb'} tone="rose" radius={16} style={{ width: '100%', height: '100%' }} />
               </Pressable>
             ))}
           </View>

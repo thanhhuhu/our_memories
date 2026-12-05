@@ -122,7 +122,7 @@ export function ZoomablePhoto({ path, width, height, active, onZoomChange }: Pro
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View style={[{ width, height }, style]}>
-        <MemoryPhoto path={path} tone="rose" fit="contain" radius={0} style={{ width, height, backgroundColor: 'transparent' }} />
+        <MemoryPhoto path={path} size="full" tone="rose" fit="contain" radius={0} style={{ width, height, backgroundColor: 'transparent' }} />
       </Animated.View>
     </GestureDetector>
   );

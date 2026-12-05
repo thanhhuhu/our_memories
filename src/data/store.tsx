@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { couple } from '@/config';
 import type { Tone } from '@/constants/theme';
+import { clearPhotoUrlCache } from '@/lib/photo-urls';
 import { deletePhotos, uploadPhoto } from '@/lib/photos';
 import { supabase } from '@/lib/supabase';
 import { toISO, today } from '@/utils/date';
@@ -105,6 +107,29 @@ const Ctx = createContext<Store | null>(null);
 const LOCAL_KEY = 'our-memories/v1';
 const LOCAL_ME = 'local';
 const PERSON_TONES: Tone[] = ['sky', 'rose'];
+const CACHE_PREFIX = 'our-memories/cache/';
+const SNAPSHOT_VERSION = 1;
+type Snapshot = {
+  v: number;
+  chapters: Chapter[];
+  memories: Memory[];
+  entries: Entry[];
+  comments: Comment[];
+  hearts: Heart[];
+  bucket: BucketItem[];
+  todos: WishTodo[];
+  savings: Saving[];
+  people: Record<string, Person>;
+};
+/** A Supabase Realtime change for one row. */
+type Change = { eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: Row; old: Row };
+
+/** Replace the item matching `same` (or add it), optionally keeping the list sorted. */
+function upsertBy<T>(list: T[], item: T, same: (x: T) => boolean, sort?: (a: T, b: T) => number): T[] {
+  const i = list.findIndex(same);
+  const next = i < 0 ? [...list, item] : list.map((x, j) => (j === i ? item : x));
+  return sort ? next.sort(sort) : next;
+}
 const localId = (p: string) => `${p}${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
 
 const COMMENT_TABLES: Record<Target, { table: string; fk: string }> = {
@@ -291,6 +316,9 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<Session | null>(null);
   sessionRef.current = session;
   const hasSongUrl = useRef(true);
+  /** Fresh data has arrived from the server for this user (so the cached copy must not overwrite it). */
+  const serverLoaded = useRef(false);
+  const lastRefresh = useRef(0);
   const me = session?.user.id ?? LOCAL_ME;
 
   // ---------- cloud ----------
@@ -360,6 +388,8 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     setTodos(rows(td).map(toTodo));
     setSavings(rows(sv).map(toSaving));
     setMissing([...miss]);
+    serverLoaded.current = true;
+    lastRefresh.current = Date.now();
   }, []);
 
   useEffect(() => {
@@ -376,41 +406,166 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // ---------- instant start + live sync ----------
   useEffect(() => {
     if (!supabase || !session) return;
     const client = supabase;
+    const key = `${CACHE_PREFIX}${session.user.id}`;
+    serverLoaded.current = false;
+
+    // 1) Show what we had last time straight away (unless the server already answered)…
+    AsyncStorage.getItem(key).then(
+      (raw) => {
+        if (!raw || serverLoaded.current) return;
+        try {
+          const snap = JSON.parse(raw) as Snapshot;
+          if (snap.v !== SNAPSHOT_VERSION) return;
+          setChapters(snap.chapters);
+          setMemories(snap.memories);
+          setEntries(snap.entries);
+          setComments(snap.comments);
+          setHearts(snap.hearts);
+          setBucket(snap.bucket);
+          setTodos(snap.todos);
+          setSavings(snap.savings);
+          setPeople(snap.people);
+        } catch {
+          // ignore a broken cache
+        }
+      },
+      () => {},
+    );
+    // 2) …then fetch fresh data in the background.
     refresh();
-    // Live sync: when your partner changes something, refetch (debounced).
+
+    // 3) Live sync: apply each change your partner makes to just that row.
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
+    const refreshSoon = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => refresh(), 300);
+      timer = setTimeout(() => refresh(), 400);
     };
     const channel = client.channel('db-changes');
-    for (const table of [
-      'memories',
-      'chapters',
-      'comments',
-      'reactions',
-      'bucket_items',
-      'members',
-      'journal_entries',
-      'entry_comments',
-      'entry_reactions',
-      'bucket_todos',
-      'bucket_savings',
-      'bucket_comments',
-    ]) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, schedule);
+    const on = (table: string, handler: (c: Change) => void) =>
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => handler(payload as unknown as Change));
+    const isDelete = (c: Change) => c.eventType === 'DELETE';
+    const oldId = (c: Change) => c.old.id as string;
+    const byId = (id: string) => (x: { id: string }) => x.id === id;
+
+    on('chapters', (c) => {
+      if (isDelete(c)) {
+        setChapters((prev) => prev.filter((x) => x.id !== oldId(c)));
+        setMemories((prev) => prev.filter((m) => m.chapterId !== oldId(c)));
+      } else {
+        const ch = toChapter(c.new as unknown as ChapterRow);
+        setChapters((prev) => upsertBy(prev, ch, byId(ch.id), (a, b) => a.startDate.localeCompare(b.startDate)));
+      }
+    });
+    on('memories', (c) => {
+      if (isDelete(c)) {
+        setMemories((prev) => prev.filter((x) => x.id !== oldId(c)));
+        dropTargets('memory', new Set([oldId(c)]));
+      } else {
+        const m = toMemory(c.new as unknown as MemoryRow);
+        setMemories((prev) => upsertBy(prev, m, byId(m.id), (a, b) => b.date.localeCompare(a.date)));
+      }
+    });
+    on('journal_entries', (c) => {
+      if (isDelete(c)) {
+        setEntries((prev) => prev.filter((x) => x.id !== oldId(c)));
+        dropTargets('entry', new Set([oldId(c)]));
+      } else {
+        const e = toEntry(c.new);
+        setEntries((prev) => upsertBy(prev, e, byId(e.id), (a, b) => b.date.localeCompare(a.date)));
+      }
+    });
+    (Object.keys(COMMENT_TABLES) as Target[]).forEach((kind) =>
+      on(COMMENT_TABLES[kind].table, (c) => {
+        if (isDelete(c)) setComments((prev) => prev.filter((x) => x.id !== oldId(c)));
+        else {
+          const cm = toComment(kind, c.new);
+          setComments((prev) => upsertBy(prev, cm, byId(cm.id), (a, b) => a.createdAt.localeCompare(b.createdAt)));
+        }
+      }),
+    );
+    (Object.keys(HEART_TABLES) as HeartTarget[]).forEach((kind) =>
+      on(HEART_TABLES[kind].table, (c) => {
+        const row = isDelete(c) ? c.old : c.new;
+        const h: Heart = { kind, targetId: row[HEART_TABLES[kind].fk] as string, userId: row.user_id as string };
+        const same = (x: Heart) => x.kind === h.kind && x.targetId === h.targetId && x.userId === h.userId;
+        setHearts((prev) => (isDelete(c) ? prev.filter((x) => !same(x)) : prev.some(same) ? prev : [...prev, h]));
+      }),
+    );
+    on('bucket_items', (c) => {
+      if (isDelete(c)) {
+        const id = oldId(c);
+        setBucket((prev) => prev.filter((x) => x.id !== id));
+        setTodos((prev) => prev.filter((t) => t.itemId !== id));
+        setSavings((prev) => prev.filter((x) => x.itemId !== id));
+        dropTargets('wish', new Set([id]));
+      } else {
+        const b = toBucket(c.new);
+        setBucket((prev) => upsertBy(prev, b, byId(b.id), (x, y) => y.createdAt.localeCompare(x.createdAt)));
+      }
+    });
+    on('bucket_todos', (c) => {
+      if (isDelete(c)) setTodos((prev) => prev.filter((x) => x.id !== oldId(c)));
+      else {
+        const t = toTodo(c.new);
+        setTodos((prev) => upsertBy(prev, t, byId(t.id)));
+      }
+    });
+    on('bucket_savings', (c) => {
+      if (isDelete(c)) setSavings((prev) => prev.filter((x) => x.id !== oldId(c)));
+      else {
+        const sv = toSaving(c.new);
+        setSavings((prev) => upsertBy(prev, sv, byId(sv.id)));
+      }
+    });
+    on('members', refreshSoon); // names / avatars: rare, just reload
+
+    let subscribedOnce = false;
+    channel.subscribe((state) => {
+      if (state === 'SUBSCRIBED') {
+        // After a dropped connection we may have missed changes: catch up once.
+        if (subscribedOnce) refreshSoon();
+        subscribedOnce = true;
+      }
+    });
+
+    // 4) Coming back to the app after a while (phone was locked, tab in background): catch up.
+    const catchUp = () => {
+      if (Date.now() - lastRefresh.current > 30_000) refresh();
+    };
+    let stopListening = () => {};
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const onVisibility = () => document.visibilityState === 'visible' && catchUp();
+      document.addEventListener('visibilitychange', onVisibility);
+      stopListening = () => document.removeEventListener('visibilitychange', onVisibility);
+    } else {
+      const sub = AppState.addEventListener('change', (st) => st === 'active' && catchUp());
+      stopListening = () => sub.remove();
     }
-    channel.subscribe();
+
     return () => {
       clearTimeout(timer);
+      stopListening();
       client.removeChannel(channel);
     };
     // Only re-subscribe when the signed-in user changes, not on every token refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user.id, refresh]);
+
+  // Keep a copy of the latest data on this device for the next instant start.
+  useEffect(() => {
+    if (!supabase || !session || !serverLoaded.current) return;
+    const key = `${CACHE_PREFIX}${session.user.id}`;
+    const t = setTimeout(() => {
+      const snap: Snapshot = { v: SNAPSHOT_VERSION, chapters, memories, entries, comments, hearts, bucket, todos, savings, people };
+      AsyncStorage.setItem(key, JSON.stringify(snap)).catch(() => {});
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user.id, chapters, memories, entries, comments, hearts, bucket, todos, savings, people]);
 
   // ---------- local ----------
   useEffect(() => {
@@ -785,7 +940,11 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     if (!supabase) return;
+    const uid = session?.user.id;
     await supabase.auth.signOut();
+    serverLoaded.current = false;
+    if (uid) AsyncStorage.removeItem(`${CACHE_PREFIX}${uid}`).catch(() => {});
+    clearPhotoUrlCache();
     setChapters([]);
     setMemories([]);
     setEntries([]);
