@@ -18,6 +18,25 @@ SplashScreen.preventAutoHideAsync();
 // On web a 'modal' opened from a tab can sit under the floating tab bar, so use a normal full-screen card there.
 const MODAL = Platform.OS === 'web' ? 'card' : 'modal';
 
+// Web: install the service worker (production builds only) for instant start and offline viewing.
+if (Platform.OS === 'web' && !__DEV__ && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  const register = () =>
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        // Hand over the app files this page already downloaded so the next start works offline.
+        const urls = performance
+          .getEntriesByType('resource')
+          .map((e) => e.name)
+          .filter((u) => u.startsWith(location.origin) && /\/(_expo|assets)\//.test(u));
+        reg.active?.postMessage({ type: 'precache', urls });
+      })
+      .catch(() => {});
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
+}
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     // Load the icon font up front: otherwise every <Ionicons> starts its own download,

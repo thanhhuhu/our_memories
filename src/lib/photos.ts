@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import { forgetPhotoUrl, getPhotoUrl, isDirectUri, photosWithoutThumb, thumbPathOf } from './photo-urls';
 import { PHOTO_BUCKET, supabase } from './supabase';
 
 export type PickedPhoto = { uri: string };
@@ -31,22 +32,82 @@ export async function pickPhotos(limit = 10): Promise<PickedPhoto[]> {
   return out;
 }
 
-/** Uploads one compressed photo to Supabase Storage and returns its storage path. */
-export async function uploadPhoto(uri: string, folder: string): Promise<string> {
-  if (!supabase) return uri; // local mode: keep the local URI
+const THUMB_SIDE = 400; // px, the shorter side — sharp enough for cards and grids
+const CACHE_FOREVER = '31536000'; // photo paths never change, so browsers may keep them for a year
+
+/** Makes a small JPEG (shorter side 400px) from a local/remote image URI. */
+async function makeThumb(uri: string): Promise<string> {
+  const ref = await ImageManipulator.manipulate(uri).renderAsync();
+  const { width, height } = ref;
+  const ctx = ImageManipulator.manipulate(uri);
+  if (width && height && Math.min(width, height) > THUMB_SIDE) {
+    ctx.resize(width <= height ? { width: THUMB_SIDE } : { height: THUMB_SIDE });
+  }
+  const image = await ctx.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
+  return saved.uri;
+}
+
+async function putObject(path: string, uri: string, upsert = false) {
   const body = await (await fetch(uri)).arrayBuffer();
-  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, body, {
+  const { error } = await supabase!.storage.from(PHOTO_BUCKET).upload(path, body, {
     contentType: 'image/jpeg',
-    upsert: false,
+    cacheControl: CACHE_FOREVER,
+    upsert,
   });
   if (error) throw error;
+}
+
+/**
+ * Uploads one compressed photo (+ its 400px thumbnail) to Supabase Storage
+ * and returns the photo's storage path.
+ */
+export async function uploadPhoto(uri: string, folder: string): Promise<string> {
+  if (!supabase) return uri; // local mode: keep the local URI
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  await putObject(path, uri);
+  try {
+    await putObject(thumbPathOf(path), await makeThumb(uri));
+  } catch {
+    // A missing thumbnail is fine: lists fall back to the original.
+  }
   return path;
 }
 
+/** Deletes photos together with their thumbnails. */
 export async function deletePhotos(paths: string[]) {
-  if (!supabase || paths.length === 0) return;
-  await supabase.storage.from(PHOTO_BUCKET).remove(paths);
+  const stored = paths.filter((p) => !isDirectUri(p));
+  if (!supabase || stored.length === 0) return;
+  await supabase.storage.from(PHOTO_BUCKET).remove([...stored, ...stored.map(thumbPathOf)]);
+}
+
+/**
+ * Creates thumbnails for photos uploaded before thumbnails existed.
+ * Returns how many were created. `onProgress(done, total)` is called as it goes.
+ */
+export async function createMissingThumbs(paths: string[], onProgress?: (done: number, total: number) => void) {
+  if (!supabase) return 0;
+  const todo = await photosWithoutThumb([...new Set(paths.filter((p) => !isDirectUri(p)))]);
+  let done = 0;
+  onProgress?.(0, todo.length);
+  for (const path of todo) {
+    const url = await getPhotoUrl(path, 'full');
+    if (url) {
+      try {
+        // Load the original through a local object URL so image processing works on web.
+        const blob = await (await fetch(url)).blob();
+        const local = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : url;
+        await putObject(thumbPathOf(path), await makeThumb(local), true);
+        if (local !== url) URL.revokeObjectURL(local);
+        forgetPhotoUrl(thumbPathOf(path));
+      } catch {
+        // skip this one, keep going
+      }
+    }
+    done += 1;
+    onProgress?.(done, todo.length);
+  }
+  return todo.length;
 }
 
 /** Picks one photo and returns a 400×400 centre-cropped JPEG for a profile picture. */

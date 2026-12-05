@@ -48,7 +48,7 @@ export default function ChapterScreen() {
       <StatusBar style="light" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 }}>
         <View style={{ height: COVER }}>
-          <MemoryPhoto path={items.find((m) => m.photos.length)?.photos[0]} tone={chapter.tone} radius={0} iconSize={36} style={StyleSheet.absoluteFill} />
+          <MemoryPhoto path={items.find((m) => m.photos.length)?.photos[0]} size="full" tone={chapter.tone} radius={0} iconSize={36} style={StyleSheet.absoluteFill} />
           <LinearGradient
             colors={['rgba(61,44,46,0.25)', 'rgba(61,44,46,0)', 'rgba(61,44,46,0.6)']}
             locations={[0, 0.45, 1]}

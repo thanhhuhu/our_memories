@@ -15,7 +15,7 @@ import {
 
 import { couple } from '@/config';
 import { colors, fonts, shadow, tones, type Tone } from '@/constants/theme';
-import { getPhotoUrl } from '@/lib/supabase';
+import { cachedPhotoUrl, getPhotoUrl, type PhotoSize } from '@/lib/photo-urls';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -57,25 +57,41 @@ export function Photo({ tone, style, radius = 16, iconSize = 28 }: PhotoProps) {
   );
 }
 
-/** A real photo (storage path or URI) with the gradient placeholder while loading / when missing. */
-export function MemoryPhoto({ path, fit = 'cover', ...props }: PhotoProps & { path?: string; fit?: 'cover' | 'contain' }) {
-  const [url, setUrl] = useState<string | null>(null);
+/**
+ * A real photo (storage path or URI) with the gradient placeholder while loading / when missing.
+ * `size="thumb"` (default) loads the 400px version — use `size="full"` for big/full-screen images.
+ */
+export function MemoryPhoto({
+  path,
+  fit = 'cover',
+  size = 'thumb',
+  ...props
+}: PhotoProps & { path?: string; fit?: 'cover' | 'contain'; size?: PhotoSize }) {
+  // Start from an already-known link so cached photos appear on the first frame.
+  const [url, setUrl] = useState<string | null | undefined>(() => (path ? cachedPhotoUrl(path, size) : null));
 
   useEffect(() => {
     let alive = true;
-    setUrl(null);
-    if (path) getPhotoUrl(path).then((u) => alive && setUrl(u));
+    if (!path) {
+      setUrl(null);
+      return;
+    }
+    const known = cachedPhotoUrl(path, size);
+    setUrl(known);
+    if (known === undefined) getPhotoUrl(path, size).then((u) => alive && setUrl(u));
     return () => {
       alive = false;
     };
-  }, [path]);
+  }, [path, size]);
 
   if (!path || !url) return <Photo {...props} />;
   return (
     <Image
       source={{ uri: url }}
       contentFit={fit}
-      transition={200}
+      transition={150}
+      cachePolicy="memory-disk"
+      recyclingKey={`${path}:${size}`}
       style={[{ borderRadius: props.radius ?? 16, overflow: 'hidden', backgroundColor: colors.soft }, props.style as StyleProp<ImageStyle>]}
     />
   );

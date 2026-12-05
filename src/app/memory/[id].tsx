@@ -67,7 +67,7 @@ export default function MemoryScreen() {
                   disabled={!path}
                   onPress={() => router.push({ pathname: '/viewer/[id]', params: { id: memory.id, index: String(i), kind: 'memory' } })}
                   accessibilityLabel="Open photo full screen">
-                  <MemoryPhoto path={path} tone={memory.tone} radius={0} iconSize={36} style={{ width, height: HEIGHT }} />
+                  <MemoryPhoto path={path} size="full" tone={memory.tone} radius={0} iconSize={36} style={{ width, height: HEIGHT }} />
                 </Pressable>
               ))}
             </ScrollView>
