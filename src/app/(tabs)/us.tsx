@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CouplePhotos, PersonAvatar } from '@/components/author';
+import { PasswordForm } from '@/components/login';
 import { AppText, Button, Card } from '@/components/ui';
 import { couple } from '@/config';
 import { colors, fonts, spacing } from '@/constants/theme';
@@ -14,7 +15,7 @@ import { formatDate, memoriesLabel } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
 
 export default function UsScreen() {
-  const { mode, session, me: myId, chapters, memories, entries, bucket, people, signOut, setMyName, setMyAvatar, error, missing } = useMemories();
+  const { mode, session, me: myId, chapters, memories, entries, bucket, people, signOut, changePassword, setMyName, setMyAvatar, error, missing } = useMemories();
   const [thumbs, setThumbs] = useState<string | null>(null);
 
   const optimizePhotos = async () => {
@@ -162,6 +163,16 @@ export default function UsScreen() {
                 disabled={!!thumbs && thumbs.endsWith('…')}
               />
             </View>
+          </Card>
+        )}
+
+        {mode === 'cloud' && (
+          <Card style={styles.nameCard}>
+            <AppText variant="bodyBold">Change password</AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              Signed in as {session?.user.email}
+            </AppText>
+            <PasswordForm onSave={changePassword} />
           </Card>
         )}
 

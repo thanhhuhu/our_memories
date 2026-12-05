@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { LoginScreen } from '@/components/login';
+import { LoginScreen, NewPasswordScreen } from '@/components/login';
 import { colors } from '@/constants/theme';
 import { MemoriesProvider, useMemories } from '@/data/store';
 
@@ -71,7 +71,7 @@ export default function RootLayout() {
 }
 
 function Gate() {
-  const { status } = useMemories();
+  const { status, recovering } = useMemories();
   if (status === 'loading') {
     return (
       <View style={styles.center}>
@@ -80,6 +80,7 @@ function Gate() {
     );
   }
   if (status === 'signedOut') return <LoginScreen />;
+  if (recovering) return <NewPasswordScreen />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="index" />

@@ -99,6 +99,12 @@ type Store = {
   setMyName: (name: string) => Promise<void>;
   setMyAvatar: (uri: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<string | null>;
+  /** Email a password-reset link. Returns an error message or null. */
+  sendPasswordReset: (email: string) => Promise<string | null>;
+  /** Set a new password for the signed-in user. Returns an error message or null. */
+  changePassword: (password: string) => Promise<string | null>;
+  /** The user opened a password-reset link and must choose a new password. */
+  recovering: boolean;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -300,6 +306,7 @@ type LocalState = Partial<{
 export function MemoriesProvider({ children }: { children: ReactNode }) {
   const mode: Mode = supabase ? 'cloud' : 'local';
   const [status, setStatus] = useState<Status>('loading');
+  const [recovering, setRecovering] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -399,12 +406,19 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setStatus(data.session ? 'ready' : 'signedOut');
     });
-    const { data: sub } = client.auth.onAuthStateChange((_event, sess) => {
+    const { data: sub } = client.auth.onAuthStateChange((event, sess) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
       setSession(sess);
       setStatus(sess ? 'ready' : 'signedOut');
     });
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  /** Remove comments and hearts that belonged to deleted items. */
+  const dropTargets = (kind: Target, ids: Set<string>) => {
+    setComments((prev) => prev.filter((c) => !(c.kind === kind && ids.has(c.targetId))));
+    setHearts((prev) => prev.filter((h) => !(h.kind === kind && ids.has(h.targetId))));
+  };
 
   // ---------- instant start + live sync ----------
   useEffect(() => {
@@ -622,10 +636,6 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(LOCAL_KEY, JSON.stringify(state)).catch(() => {});
   }, [chapters, memories, entries, comments, hearts, bucket, todos, savings, people]);
 
-  const dropTargets = (kind: Target, ids: Set<string>) => {
-    setComments((prev) => prev.filter((c) => !(c.kind === kind && ids.has(c.targetId))));
-    setHearts((prev) => prev.filter((h) => !(h.kind === kind && ids.has(h.targetId))));
-  };
 
   // ---------- chapters ----------
   const sortChapters = (list: Chapter[]) => [...list].sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -938,8 +948,24 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     return e ? e.message : null;
   };
 
+  const sendPasswordReset = async (email: string) => {
+    if (!supabase) return null;
+    const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : undefined;
+    const { error: e } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    return e ? e.message : null;
+  };
+
+  const changePassword = async (password: string) => {
+    if (!supabase) return null;
+    const { error: e } = await supabase.auth.updateUser({ password });
+    if (e) return e.message;
+    setRecovering(false);
+    return null;
+  };
+
   const signOut = async () => {
     if (!supabase) return;
+    setRecovering(false);
     const uid = session?.user.id;
     await supabase.auth.signOut();
     serverLoaded.current = false;
@@ -997,6 +1023,9 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
         setMyName,
         setMyAvatar,
         signIn,
+        sendPasswordReset,
+        changePassword,
+        recovering,
         signOut,
         refresh,
       }}>
