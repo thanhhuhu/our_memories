@@ -70,6 +70,36 @@ App mở toàn màn hình với icon trái tim, đăng nhập một lần là nh
 
 ---
 
+## 5. Tự động hoá trên GitHub (Actions)
+
+Thư mục `.github/workflows/` có 3 việc chạy tự động:
+
+| File | Chạy khi nào | Làm gì |
+|---|---|---|
+| `ci.yml` | Mỗi PR và mỗi lần push lên `main` | Kiểm tra TypeScript, lint, build web |
+| `keep-alive.yml` | 2 ngày một lần | Gọi Supabase để project miễn phí không bị tạm dừng |
+| `backup.yml` | Chủ nhật hằng tuần | Sao lưu database + toàn bộ ảnh thành file `.7z` có mật khẩu, giữ 90 ngày |
+
+### Cài secrets (làm 1 lần)
+GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Tên | Lấy ở đâu |
+|---|---|
+| `SUPABASE_URL` | Supabase → Project Settings → API → Project URL |
+| `SUPABASE_ANON_KEY` | Cùng trang, key **anon / publishable** |
+| `SUPABASE_SERVICE_ROLE_KEY` | Cùng trang, key **service_role / secret** (chỉ để ở GitHub secrets, không bao giờ đưa vào app) |
+| `SUPABASE_DB_URL` | Supabase → nút **Connect** → **Session pooler** → URI, thay `[YOUR-PASSWORD]` bằng mật khẩu database |
+| `BACKUP_PASSWORD` | Tự đặt một mật khẩu dài; dùng để giải nén file backup |
+
+Chạy thử ngay: tab **Actions** → chọn workflow → **Run workflow**.
+
+### Lấy và khôi phục bản sao lưu
+- Tải: **Actions → Weekly backup →** lần chạy mới nhất → mục **Artifacts** → giải nén `.7z` bằng 7-Zip với `BACKUP_PASSWORD`.
+- Bên trong: `database.sql` (bảng dữ liệu), `users.sql` (tài khoản), `photos/` (ảnh gốc).
+- Khôi phục vào project Supabase mới: `psql "<DB_URL>" -f users.sql` rồi `psql "<DB_URL>" -f database.sql` (đã gồm cả bảng, quyền RLS và dữ liệu); tạo bucket `photos`, tải ảnh lên lại với cùng đường dẫn, rồi bấm **Optimize photos** trong tab Us để tạo lại ảnh thu nhỏ.
+
+> Repo public: GitHub có thể tự tắt workflow theo lịch nếu repo không có commit nào trong 60 ngày — khi nhận email báo, vào Actions bấm **Enable workflow**.
+
 ## Cấu trúc
 
 ```

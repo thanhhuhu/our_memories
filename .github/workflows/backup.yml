@@ -1,0 +1,61 @@
+name: Weekly backup
+
+# Every Sunday: dump the database and download all photos, encrypt them with a password,
+# and keep the file for 90 days under Actions → Weekly backup → Artifacts.
+on:
+  schedule:
+    - cron: '23 19 * * 6' # Sunday ~02:23 Vietnam time
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=""
+          for v in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY SUPABASE_DB_URL BACKUP_PASSWORD; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+
+      - name: Dump database
+        run: |
+          mkdir -p backup
+          dump() { docker run --rm --network host -e SUPABASE_DB_URL postgres:17 sh -c "pg_dump \"\$SUPABASE_DB_URL\" $*"; }
+          dump --schema=public --no-owner --no-privileges > backup/database.sql
+          dump --data-only --table=auth.users > backup/users.sql
+          ls -lh backup
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download photos
+        run: node scripts/backup-photos.mjs backup/photos
+
+      - name: Encrypt
+        run: |
+          command -v 7z >/dev/null || sudo apt-get install -y p7zip-full
+          name="our-memories-$(date -u +%F)"
+          7z a -t7z -mhe=on -mx=1 -p"$BACKUP_PASSWORD" "$name.7z" backup >/dev/null
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ls -lh "$name.7z"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.7z
+          retention-days: 90
+          compression-level: 0
