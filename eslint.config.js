@@ -15,6 +15,11 @@ module.exports = defineConfig([
     },
   },
   {
+    // Vercel serverless functions run in Node.
+    files: ['api/**/*.js'],
+    languageOptions: { globals: { Buffer: 'readonly', process: 'readonly', console: 'readonly' } },
+  },
+  {
     // Reanimated shared values are meant to be written via `.value` inside gestures.
     files: ['src/components/zoomable-photo.tsx'],
     rules: { 'react-hooks/immutability': 'off' },
