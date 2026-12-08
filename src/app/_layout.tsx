@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ConfettiHost, FadeIn } from '@/components/effects';
 import { LoginScreen, NewPasswordScreen } from '@/components/login';
 import { colors, withAlpha } from '@/constants/theme';
+import { SnapsProvider } from '@/data/snaps';
 import { MemoriesProvider, useMemories } from '@/data/store';
 import { watchSystemTheme } from '@/lib/theme-prefs';
 
@@ -62,6 +63,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <MemoriesProvider>
+    <SnapsProvider>
       <StatusBar style={colors.scheme === 'dark' ? 'light' : 'dark'} />
       {/* On a wide (desktop) browser the app sits in a phone-width column. */}
       <View style={styles.page}>
@@ -70,6 +72,7 @@ export default function RootLayout() {
           <ConfettiHost />
         </View>
       </View>
+    </SnapsProvider>
     </MemoriesProvider>
     </GestureHandlerRootView>
   );
@@ -98,6 +101,8 @@ function Gate() {
       <Stack.Screen name="diary/[id]" />
       <Stack.Screen name="wish/[id]" />
       <Stack.Screen name="search" options={{ animation: 'fade' }} />
+      <Stack.Screen name="snap" options={{ presentation: MODAL }} />
+      <Stack.Screen name="snaps" />
       <Stack.Screen name="viewer/[id]" options={{ presentation: Platform.OS === 'web' ? 'card' : 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

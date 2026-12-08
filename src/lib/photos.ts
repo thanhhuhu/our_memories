@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
 import { forgetPhotoUrl, getPhotoUrl, isDirectUri, photosWithoutThumb, thumbPathOf } from './photo-urls';
 import { PHOTO_BUCKET, supabase } from './supabase';
@@ -139,6 +140,36 @@ export async function pickAvatar(): Promise<string | null> {
     ctx.crop({ originX: Math.round((width - side) / 2), originY: Math.round((height - side) / 2), width: side, height: side });
   }
   ctx.resize({ width: 400 });
+  const image = await ctx.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+  return saved.uri;
+}
+
+const SNAP_SIDE = 1080;
+
+/**
+ * Takes a photo with the camera (or picks one) for a snap: centre-cropped square, 1080px JPEG.
+ * On a phone's browser `camera` opens the camera app straight away.
+ */
+export async function takeSnapPhoto(source: 'camera' | 'library'): Promise<string | null> {
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
+  let result: ImagePicker.ImagePickerResult;
+  if (source === 'camera') {
+    // Web: open the camera straight from the tap (no awaits before it, or Safari may block it).
+    const perm = Platform.OS === 'web' ? null : await ImagePicker.requestCameraPermissionsAsync().catch(() => null);
+    if (perm && !perm.granted && perm.canAskAgain === false) throw new Error('Camera access is off. Turn it on in Settings.');
+    result = await ImagePicker.launchCameraAsync({ ...options, cameraType: ImagePicker.CameraType.back });
+  } else {
+    result = await ImagePicker.launchImageLibraryAsync(options);
+  }
+  if (result.canceled || !result.assets[0]) return null;
+  const { uri, width = 0, height = 0 } = result.assets[0];
+  const ctx = ImageManipulator.manipulate(uri);
+  if (width && height) {
+    const side = Math.min(width, height);
+    ctx.crop({ originX: Math.round((width - side) / 2), originY: Math.round((height - side) / 2), width: side, height: side });
+    if (side > SNAP_SIDE) ctx.resize({ width: SNAP_SIDE });
+  }
   const image = await ctx.renderAsync();
   const saved = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
   return saved.uri;
