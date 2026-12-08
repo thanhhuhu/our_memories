@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { celebrate, FadeIn, haptic } from '@/components/effects';
+import { RefreshScrollView } from '@/components/refresh-scroll';
 import { AuthorAvatar } from '@/components/author';
 import { AppText, Card, Chip } from '@/components/ui';
 import { colors, fonts, shadow, spacing } from '@/constants/theme';
@@ -40,8 +42,11 @@ export default function BucketScreen() {
     }
   };
 
-  const toggle = (item: BucketItem) =>
+  const toggle = (item: BucketItem) => {
+    if (!item.done) celebrate();
+    else haptic('light');
     setBucketDone(item.id, !item.done).catch((e) => notify('Could not save', errorMessage(e)));
+  };
 
   const remove = async (item: BucketItem) => {
     if (!(await confirm(`Remove "${item.title}"?`, 'It will disappear from the list for both of you.', 'Remove'))) return;
@@ -53,7 +58,7 @@ export default function BucketScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <RefreshScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 2 }}>
           <AppText variant="titleLarge">Our wishes</AppText>
           <AppText variant="caption" color={colors.textSecondary}>
@@ -104,8 +109,8 @@ export default function BucketScreen() {
           </AppText>
         )}
 
-        {list.map((item) => (
-          <View key={item.id} style={styles.item}>
+        {list.map((item, i) => (
+          <FadeIn key={item.id} index={i} style={styles.item}>
             <Pressable
               onPress={() => toggle(item)}
               hitSlop={8}
@@ -167,9 +172,9 @@ export default function BucketScreen() {
                 <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
               </Pressable>
             </View>
-          </View>
+          </FadeIn>
         ))}
-      </ScrollView>
+      </RefreshScrollView>
     </SafeAreaView>
   );
 }

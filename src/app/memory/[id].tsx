@@ -112,16 +112,16 @@ export default function MemoryScreen() {
       </ScrollView>
 
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
-        <IconButton icon="chevron-back" size={40} background="rgba(255,255,255,0.85)" onPress={() => router.back()} accessibilityLabel="Back" />
+        <IconButton icon="chevron-back" size={40} background={colors.overlayButton} onPress={() => router.back()} accessibilityLabel="Back" />
         <View style={styles.actions}>
           <IconButton
             icon="create-outline"
             size={40}
-            background="rgba(255,255,255,0.85)"
+            background={colors.overlayButton}
             onPress={() => router.push({ pathname: '/new-memory', params: { id: memory.id } })}
             accessibilityLabel="Edit memory"
           />
-          <IconButton icon="trash-outline" size={40} background="rgba(255,255,255,0.85)" onPress={remove} accessibilityLabel="Delete memory" />
+          <IconButton icon="trash-outline" size={40} background={colors.overlayButton} onPress={remove} accessibilityLabel="Delete memory" />
         </View>
       </View>
     </View>

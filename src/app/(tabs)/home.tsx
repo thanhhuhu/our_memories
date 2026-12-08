@@ -1,38 +1,28 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AuthorAvatar, CouplePhotos, PersonAvatar } from '@/components/author';
+import { RefreshScrollView } from '@/components/refresh-scroll';
+import { AuthorAvatar, PersonAvatar } from '@/components/author';
+import { FadeIn } from '@/components/effects';
+import { LoveCounter } from '@/components/love-counter';
 import { AppText, Button, Card, IconButton, MemoryPhoto, SectionHeader } from '@/components/ui';
 import { OnThisDay } from '@/components/on-this-day';
 import { couple } from '@/config';
-import { colors, shadow, spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 import { byDateDesc, useMemories } from '@/data/store';
-import {
-  breakdown,
-  daysBetween,
-  formatDate,
-  formatNumber,
-  greeting,
-  nextAnniversary,
-  ordinal,
-  parseISO,
-  today,
-} from '@/utils/date';
+import { formatDate, greeting, nextAnniversary, ordinal, today } from '@/utils/date';
 
 export default function HomeScreen() {
   const { memories, people, me } = useMemories();
   const now = today();
-  const days = daysBetween(parseISO(couple.startDate), now);
-  const { years, months, days: d } = breakdown(couple.startDate, now);
   const next = nextAnniversary(couple.startDate, now);
   const recent = [...memories].sort(byDateDesc).slice(0, 6);
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <RefreshScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={{ gap: 2 }}>
             <AppText variant="caption" color={colors.textSecondary}>
@@ -49,29 +39,13 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* Days together */}
-        <LinearGradient colors={['#EBA6AE', colors.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-          <Ionicons name="heart" size={150} color="rgba(255,255,255,0.14)" style={styles.heroDeco} />
-          <View style={styles.row}>
-            <CouplePhotos size={32} />
-            <AppText variant="bodyBold" color={colors.onAccent}>
-              Together for
-            </AppText>
-          </View>
-          <View style={[styles.row, { alignItems: 'baseline', gap: 8 }]}>
-            <AppText variant="hero" color={colors.onAccent}>
-              {formatNumber(days)}
-            </AppText>
-            <AppText variant="titleSerif" color={colors.onAccent}>
-              days
-            </AppText>
-          </View>
-          <AppText variant="caption" color={colors.onAccent} style={{ opacity: 0.9 }}>
-            Since {formatDate(couple.startDate)} · {years} yrs {months} mos {d} days
-          </AppText>
-        </LinearGradient>
+        {/* Days together — ticks every second */}
+        <FadeIn>
+          <LoveCounter />
+        </FadeIn>
 
         {/* Upcoming anniversary */}
+        <FadeIn index={1}>
         <Card style={styles.anniversary}>
           <View style={styles.annIcon}>
             <Ionicons name="calendar-outline" size={22} color={colors.accent} />
@@ -84,6 +58,7 @@ export default function HomeScreen() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Card>
+        </FadeIn>
 
         <OnThisDay />
 
@@ -103,9 +78,9 @@ export default function HomeScreen() {
           showsHorizontalScrollIndicator={false}
           style={styles.bleed}
           contentContainerStyle={styles.tiles}>
-          {recent.map((m) => (
+          {recent.map((m, i) => (
+            <FadeIn key={m.id} index={i + 2}>
             <Pressable
-              key={m.id}
               onPress={() => router.push({ pathname: '/memory/[id]', params: { id: m.id } })}
               style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}>
               <View>
@@ -121,9 +96,10 @@ export default function HomeScreen() {
                 {formatDate(m.date)}
               </AppText>
             </Pressable>
+            </FadeIn>
           ))}
         </ScrollView>
-      </ScrollView>
+      </RefreshScrollView>
     </SafeAreaView>
   );
 }
@@ -131,9 +107,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.screen, paddingTop: 8, paddingBottom: spacing.tabBarSpace, gap: 20 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  hero: { borderRadius: 28, padding: 24, gap: 6, overflow: 'hidden', ...shadow },
-  heroDeco: { position: 'absolute', right: -10, top: -14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   anniversary: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   bleed: { marginHorizontal: -spacing.screen },
   empty: { padding: 20, gap: 14 },

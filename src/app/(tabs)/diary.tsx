@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FadeIn } from '@/components/effects';
+import { RefreshScrollView } from '@/components/refresh-scroll';
 import { AuthorAvatar } from '@/components/author';
 import { EntryCard } from '@/components/entry-card';
 import { AppText, Card } from '@/components/ui';
@@ -27,7 +29,7 @@ export default function DiaryScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <RefreshScrollView contentContainerStyle={styles.content}>
         <View style={{ gap: 2 }}>
           <AppText variant="titleLarge">Our diary</AppText>
           <AppText variant="caption" color={colors.textSecondary}>
@@ -83,12 +85,14 @@ export default function DiaryScreen() {
             <AppText variant="caption" color={colors.textSecondary} style={styles.dayLabel}>
               {formatDay(d.date).toUpperCase()}
             </AppText>
-            {d.items.map((e) => (
-              <EntryCard key={e.id} entry={e} />
+            {d.items.map((e, i) => (
+              <FadeIn key={e.id} index={i}>
+                <EntryCard entry={e} />
+              </FadeIn>
             ))}
           </View>
         ))}
-      </ScrollView>
+      </RefreshScrollView>
     </SafeAreaView>
   );
 }

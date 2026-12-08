@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FadeIn } from '@/components/effects';
+import { RefreshScrollView } from '@/components/refresh-scroll';
 import { ChapterCard, TimelineRow } from '@/components/timeline';
 import { AppText, Button, Card, Chip, IconButton } from '@/components/ui';
 import { couple } from '@/config';
@@ -28,7 +30,7 @@ export default function JourneyScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <RefreshScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={{ gap: 2 }}>
             <AppText variant="titleLarge">Journey</AppText>
@@ -53,14 +55,14 @@ export default function JourneyScreen() {
         <View>
           {visible.map((c, i) => (
             <TimelineRow key={c.id} dotOffset={22} last={i === visible.length - 1}>
-              <View style={{ paddingTop: 14, paddingBottom: 4 }}>
+              <FadeIn index={i} style={{ paddingTop: 14, paddingBottom: 4 }}>
                 <ChapterCard
                   chapter={c}
                   count={memories.filter((m) => m.chapterId === c.id).length}
                   coverPath={memories.filter((m) => m.chapterId === c.id && m.photos.length).sort((a, b) => a.date.localeCompare(b.date))[0]?.photos[0]}
                   onPress={() => router.push({ pathname: '/chapter/[id]', params: { id: c.id } })}
                 />
-              </View>
+              </FadeIn>
             </TimelineRow>
           ))}
           {chapters.length === 0 ? (
@@ -76,7 +78,7 @@ export default function JourneyScreen() {
             </AppText>
           ) : null}
         </View>
-      </ScrollView>
+      </RefreshScrollView>
     </SafeAreaView>
   );
 }

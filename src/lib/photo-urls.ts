@@ -25,6 +25,7 @@ type Entry = { url: string | null; until: number };
 const cache = new Map<string, Entry>();
 
 export const isDirectUri = (p: string) => /^(https?:|data:|blob:|file:)/.test(p);
+const isGif = (p: string) => /\.gif$/i.test(p);
 export const thumbPathOf = (path: string) => path.replace(/(\.[a-z0-9]+)?$/i, '.thumb.jpg');
 
 // ---------- persistence ----------
@@ -136,6 +137,7 @@ function resolveObject(storagePath: string): Promise<string | null> {
 /** Already known link (no request). `undefined` = not known yet. */
 export function cachedPhotoUrl(path: string, size: PhotoSize = 'thumb'): string | null | undefined {
   if (isDirectUri(path)) return path;
+  if (isGif(path)) size = 'full'; // GIFs have no thumbnail
   if (!supabase) return null;
   const now = Date.now();
   if (size === 'thumb') {
@@ -154,6 +156,7 @@ export function cachedPhotoUrl(path: string, size: PhotoSize = 'thumb'): string 
 /** Link to a photo; the thumbnail falls back to the original when it doesn't exist. */
 export async function getPhotoUrl(path: string, size: PhotoSize = 'full'): Promise<string | null> {
   if (isDirectUri(path)) return path;
+  if (isGif(path)) size = 'full'; // GIFs have no thumbnail
   if (!supabase) return null;
   if (size === 'thumb') {
     const thumb = await resolveObject(thumbPathOf(path));

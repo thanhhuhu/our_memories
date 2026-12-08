@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CouplePhotos, PersonAvatar } from '@/components/author';
 import { PasswordForm } from '@/components/login';
+import { ThemePicker } from '@/components/theme-picker';
 import { AppText, Button, Card } from '@/components/ui';
 import { couple } from '@/config';
 import { colors, fonts, spacing } from '@/constants/theme';
@@ -127,6 +128,8 @@ export default function UsScreen() {
             <Button label={saving ? 'Saving…' : 'Save name'} variant="secondary" onPress={saveName} disabled={saving} />
           </Card>
         )}
+
+        <ThemePicker />
 
         {missing.length > 0 && (
           <Card style={[styles.row, { backgroundColor: colors.soft }]}>

@@ -4,11 +4,16 @@ import * as ImagePicker from 'expo-image-picker';
 import { forgetPhotoUrl, getPhotoUrl, isDirectUri, photosWithoutThumb, thumbPathOf } from './photo-urls';
 import { PHOTO_BUCKET, supabase } from './supabase';
 
-export type PickedPhoto = { uri: string };
+/** `gif: true` = an animated GIF kept as-is (not turned into a still JPEG). */
+export type PickedPhoto = { uri: string; gif?: boolean };
 
 const MAX_SIDE = 1600; // px — keeps each photo around 200–400 KB
+const MAX_GIF_BYTES = 8 * 1024 * 1024; // bigger GIFs become a still photo instead
 
-/** Opens the photo library and returns compressed JPEGs. */
+const isGifAsset = (a: ImagePicker.ImagePickerAsset) =>
+  a.mimeType === 'image/gif' || /\.gif$/i.test(a.fileName ?? '') || a.uri.startsWith('data:image/gif');
+
+/** Opens the photo library and returns compressed JPEGs (animated GIFs are kept as they are). */
 export async function pickPhotos(limit = 10): Promise<PickedPhoto[]> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
@@ -20,6 +25,10 @@ export async function pickPhotos(limit = 10): Promise<PickedPhoto[]> {
 
   const out: PickedPhoto[] = [];
   for (const asset of result.assets.slice(0, limit)) {
+    if (isGifAsset(asset) && (asset.fileSize ?? 0) <= MAX_GIF_BYTES) {
+      out.push({ uri: asset.uri, gif: true });
+      continue;
+    }
     const ctx = ImageManipulator.manipulate(asset.uri);
     const { width = 0, height = 0 } = asset;
     if (width > MAX_SIDE || height > MAX_SIDE) {
@@ -48,23 +57,32 @@ async function makeThumb(uri: string): Promise<string> {
   return saved.uri;
 }
 
-async function putObject(path: string, uri: string, upsert = false) {
+async function putObject(path: string, uri: string, upsert = false, contentType = 'image/jpeg') {
   const body = await (await fetch(uri)).arrayBuffer();
   const { error } = await supabase!.storage.from(PHOTO_BUCKET).upload(path, body, {
-    contentType: 'image/jpeg',
+    contentType,
     cacheControl: CACHE_FOREVER,
     upsert,
   });
   if (error) throw error;
 }
 
+/** Animated GIFs get no still thumbnail, so lists show them moving too. */
+export const isGifPath = (path: string) => /\.gif$/i.test(path);
+
 /**
  * Uploads one compressed photo (+ its 400px thumbnail) to Supabase Storage
- * and returns the photo's storage path.
+ * and returns the photo's storage path. GIFs are uploaded unchanged, without a thumbnail.
  */
-export async function uploadPhoto(uri: string, folder: string): Promise<string> {
+export async function uploadPhoto(uri: string, folder: string, opts: { gif?: boolean } = {}): Promise<string> {
   if (!supabase) return uri; // local mode: keep the local URI
-  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const name = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  if (opts.gif) {
+    const path = `${name}.gif`;
+    await putObject(path, uri, false, 'image/gif');
+    return path;
+  }
+  const path = `${name}.jpg`;
   await putObject(path, uri);
   try {
     await putObject(thumbPathOf(path), await makeThumb(uri));
@@ -87,7 +105,7 @@ export async function deletePhotos(paths: string[]) {
  */
 export async function createMissingThumbs(paths: string[], onProgress?: (done: number, total: number) => void) {
   if (!supabase) return 0;
-  const todo = await photosWithoutThumb([...new Set(paths.filter((p) => !isDirectUri(p)))]);
+  const todo = await photosWithoutThumb([...new Set(paths.filter((p) => !isDirectUri(p) && !isGifPath(p)))]);
   let done = 0;
   onProgress?.(0, todo.length);
   for (const path of todo) {

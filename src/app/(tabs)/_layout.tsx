@@ -7,7 +7,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
+      screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: colors.bg } }}>
       <Tabs.Screen name="home" />
       <Tabs.Screen name="journey" />
       <Tabs.Screen name="diary" />
