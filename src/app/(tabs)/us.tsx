@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CouplePhotos, PersonAvatar } from '@/components/author';
 import { PasswordForm } from '@/components/login';
+import { PushSettings } from '@/components/push-settings';
 import { ThemePicker } from '@/components/theme-picker';
 import { AppText, Button, Card } from '@/components/ui';
 import { couple } from '@/config';
@@ -128,6 +129,8 @@ export default function UsScreen() {
             <Button label={saving ? 'Saving…' : 'Save name'} variant="secondary" onPress={saveName} disabled={saving} />
           </Card>
         )}
+
+        {mode === 'cloud' && <PushSettings />}
 
         <ThemePicker />
 

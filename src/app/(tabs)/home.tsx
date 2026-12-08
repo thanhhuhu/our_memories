@@ -7,6 +7,7 @@ import { RefreshScrollView } from '@/components/refresh-scroll';
 import { AuthorAvatar, PersonAvatar } from '@/components/author';
 import { FadeIn } from '@/components/effects';
 import { LoveCounter } from '@/components/love-counter';
+import { SnapCard } from '@/components/snaps';
 import { AppText, Button, Card, IconButton, MemoryPhoto, SectionHeader } from '@/components/ui';
 import { OnThisDay } from '@/components/on-this-day';
 import { couple } from '@/config';
@@ -58,6 +59,10 @@ export default function HomeScreen() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Card>
+        </FadeIn>
+
+        <FadeIn index={2}>
+          <SnapCard />
         </FadeIn>
 
         <OnThisDay />
