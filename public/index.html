@@ -14,11 +14,23 @@
     <meta name="apple-mobile-web-app-title" content="Memories" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
+    <!-- Paint the saved dark/light theme before the app loads (no flash). The app sets the exact colour after. -->
+    <script>
+      (function () {
+        try {
+          var t = JSON.parse(localStorage.getItem('om.theme.v1') || 'null') || {};
+          var dark = t.mode === 'dark' || (t.mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.style.background = '#0d0a0b';
+        } catch (e) {}
+      })();
+    </script>
     <style id="expo-reset">
       html,
       body {
         height: 100%;
         margin: 0;
+      }
+      html {
         background: #f6e1df;
       }
       body {

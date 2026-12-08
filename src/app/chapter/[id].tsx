@@ -100,16 +100,16 @@ export default function ChapterScreen() {
       </ScrollView>
 
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
-        <IconButton icon="chevron-back" size={40} background="rgba(255,255,255,0.85)" onPress={() => router.back()} accessibilityLabel="Back" />
+        <IconButton icon="chevron-back" size={40} background={colors.overlayButton} onPress={() => router.back()} accessibilityLabel="Back" />
         <View style={styles.actions}>
           <IconButton
             icon="create-outline"
             size={40}
-            background="rgba(255,255,255,0.85)"
+            background={colors.overlayButton}
             onPress={() => router.push({ pathname: '/new-chapter', params: { id: chapter.id } })}
             accessibilityLabel="Edit chapter"
           />
-          <IconButton icon="trash-outline" size={40} background="rgba(255,255,255,0.85)" onPress={remove} accessibilityLabel="Delete chapter" />
+          <IconButton icon="trash-outline" size={40} background={colors.overlayButton} onPress={remove} accessibilityLabel="Delete chapter" />
         </View>
       </View>
     </View>

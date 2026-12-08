@@ -44,7 +44,7 @@ export function LoginScreen() {
   };
 
   return (
-    <LinearGradient colors={['#FBE0E2', colors.bg]} style={{ flex: 1 }}>
+    <LinearGradient colors={[colors.soft, colors.bg]} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={styles.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.hero}>
@@ -121,7 +121,7 @@ export function LoginScreen() {
 export function NewPasswordScreen() {
   const { changePassword, signOut } = useMemories();
   return (
-    <LinearGradient colors={['#FBE0E2', colors.bg]} style={{ flex: 1 }}>
+    <LinearGradient colors={[colors.soft, colors.bg]} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={[styles.wrap, { justifyContent: 'center' }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ alignItems: 'center', gap: 8, marginBottom: 24 }}>

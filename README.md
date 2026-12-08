@@ -100,6 +100,19 @@ Chạy thử ngay: tab **Actions** → chọn workflow → **Run workflow**.
 
 > Repo public: GitHub có thể tự tắt workflow theo lịch nếu repo không có commit nào trong 60 ngày — khi nhận email báo, vào Actions bấm **Enable workflow**.
 
+## 6. Hiệu ứng, giao diện tối, sticker & GIF
+
+- **Giao diện**: tab **Us → Appearance** chọn *Auto / Light / Dark* và màu chủ đạo (Rose, Lavender, Ocean, Sage, Sunset). Lựa chọn được lưu riêng trên từng máy; đổi xong app tự tải lại. Trên app iOS/Android bản build, app tự theo chế độ sáng/tối của điện thoại.
+- **Sticker động** trong ghi chú (nút 😊 cạnh ô viết ghi chú) và trong ảnh kỷ niệm/nhật ký (ô **GIF / sticker**). Sticker dùng [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/) của Google (giấy phép CC BY 4.0), không cần cài gì thêm.
+- **Ảnh GIF từ máy** được giữ nguyên chuyển động khi tải lên (tối đa 8 MB; lớn hơn sẽ thành ảnh tĩnh).
+- **Tìm GIF (GIPHY)** — tuỳ chọn:
+  1. Vào https://developers.giphy.com → **Create an App** → chọn **API** → copy **API Key**.
+  2. Thêm vào `.env` và vào **Vercel → Settings → Environment Variables**:
+     ```
+     EXPO_PUBLIC_GIPHY_API_KEY=xxxx
+     ```
+  3. Deploy lại. Không có key thì tab GIF chỉ hiện hướng dẫn, sticker vẫn dùng bình thường.
+
 ## Cấu trúc
 
 ```

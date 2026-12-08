@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/date-field';
+import { StickerPicker } from '@/components/sticker-picker';
 import { AppText, Button, MemoryPhoto } from '@/components/ui';
 import { colors, fonts, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
@@ -14,7 +15,7 @@ import { isValidISO, toISO, today } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
 
 const MAX_PHOTOS = 10;
-type FormPhoto = { key: string; path?: string; uri?: string };
+type FormPhoto = { key: string; path?: string; uri?: string; gif?: boolean };
 
 /** Write (or edit) my diary for a day: `/diary-edit?date=YYYY-MM-DD` or `/diary-edit?id=…` */
 export default function DiaryEditScreen() {
@@ -27,6 +28,7 @@ export default function DiaryEditScreen() {
   const [body, setBody] = useState(editing?.body ?? '');
   const [photos, setPhotos] = useState<FormPhoto[]>(() => (editing?.photos ?? []).map((p) => ({ key: p, path: p })));
   const [picking, setPicking] = useState(false);
+  const [gifPicker, setGifPicker] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
 
   const dateOk = isValidISO(date) && date <= todayISO;
@@ -38,7 +40,7 @@ export default function DiaryEditScreen() {
     setPicking(true);
     try {
       const picked = await pickPhotos(MAX_PHOTOS - photos.length);
-      setPhotos((prev) => [...prev, ...picked.map((p) => ({ key: p.uri, uri: p.uri }))].slice(0, MAX_PHOTOS));
+      setPhotos((prev) => [...prev, ...picked.map((p) => ({ key: p.uri, uri: p.uri, gif: p.gif }))].slice(0, MAX_PHOTOS));
     } catch (e) {
       notify('Could not open photos', errorMessage(e));
     } finally {
@@ -57,7 +59,7 @@ export default function DiaryEditScreen() {
         else if (p.uri) {
           n += 1;
           setProgress(`Uploading photo ${n}/${newCount}…`);
-          paths.push(await uploadPhoto(p.uri, `diary/${me}`));
+          paths.push(await uploadPhoto(p.uri, `diary/${me}`, { gif: p.gif }));
         }
       }
       setProgress('Saving…');
@@ -119,6 +121,14 @@ export default function DiaryEditScreen() {
                 </AppText>
               </Pressable>
             )}
+            {photos.length < MAX_PHOTOS && (
+              <Pressable onPress={() => setGifPicker(true)} style={styles.addPhoto} accessibilityLabel="Add a GIF or sticker">
+                <Ionicons name="happy-outline" size={24} color={colors.accent} />
+                <AppText variant="label" color={colors.accent}>
+                  GIF / sticker
+                </AppText>
+              </Pressable>
+            )}
             {photos.map((p, i) => (
               <View key={p.key}>
                 <MemoryPhoto path={p.path ?? p.uri} tone="rose" radius={16} style={styles.photo} />
@@ -141,6 +151,13 @@ export default function DiaryEditScreen() {
           <Button label={editing ? 'Save changes' : 'Save diary'} onPress={save} disabled={!canSave} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <StickerPicker
+        visible={gifPicker}
+        initialTab="gifs"
+        onClose={() => setGifPicker(false)}
+        onPick={(g) => setPhotos((prev) => [...prev, { key: g.url, path: g.url }].slice(0, MAX_PHOTOS))}
+      />
     </SafeAreaView>
   );
 }

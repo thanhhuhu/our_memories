@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthorAvatar } from '@/components/author';
 import { CommentThread } from '@/components/comments';
 import { DateField } from '@/components/date-field';
+import { celebrate } from '@/components/effects';
 import { AppText, Button, Card, IconButton, type IconName } from '@/components/ui';
 import { colors, fonts, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
@@ -125,7 +126,10 @@ export default function WishScreen() {
           {/* Title + done */}
           <View style={styles.titleRow}>
             <Pressable
-              onPress={() => run(store.setBucketDone(item.id, !item.done))}
+              onPress={() => {
+                if (!item.done) celebrate();
+                run(store.setBucketDone(item.id, !item.done));
+              }}
               style={[styles.check, item.done && styles.checkOn]}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: item.done }}

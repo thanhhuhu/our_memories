@@ -5,13 +5,15 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ConfettiHost, FadeIn } from '@/components/effects';
 import { LoginScreen, NewPasswordScreen } from '@/components/login';
-import { colors } from '@/constants/theme';
+import { colors, withAlpha } from '@/constants/theme';
 import { MemoriesProvider, useMemories } from '@/data/store';
+import { watchSystemTheme } from '@/lib/theme-prefs';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -53,16 +55,19 @@ export default function RootLayout() {
     if (loaded || error) SplashScreen.hideAsync();
   }, [loaded, error]);
 
+  useEffect(() => watchSystemTheme(), []);
+
   if (!loaded && !error) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <MemoriesProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={colors.scheme === 'dark' ? 'light' : 'dark'} />
       {/* On a wide (desktop) browser the app sits in a phone-width column. */}
       <View style={styles.page}>
         <View style={styles.app}>
           <Gate />
+          <ConfettiHost />
         </View>
       </View>
     </MemoriesProvider>
@@ -82,7 +87,7 @@ function Gate() {
   if (status === 'signedOut') return <LoginScreen />;
   if (recovering) return <NewPasswordScreen />;
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={screenLayout}>
       <Stack.Screen name="index" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="chapter/[id]" />
@@ -98,15 +103,25 @@ function Gate() {
   );
 }
 
+// Web has no native screen transitions, so new screens fade and slide in instead.
+const screenLayout =
+  Platform.OS === 'web'
+    ? ({ children }: { children: ReactNode }) => (
+        <FadeIn distance={24} style={{ flex: 1 }}>
+          {children}
+        </FadeIn>
+      )
+    : undefined;
+
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: Platform.OS === 'web' ? '#F6E1DF' : colors.bg, alignItems: 'center' },
+  page: { flex: 1, backgroundColor: Platform.OS === 'web' ? colors.page : colors.bg, alignItems: 'center' },
   app: {
     flex: 1,
     width: '100%',
     maxWidth: Platform.OS === 'web' ? 480 : undefined,
     backgroundColor: colors.bg,
     overflow: 'hidden',
-    ...(Platform.OS === 'web' ? { boxShadow: '0px 0px 40px rgba(201, 107, 122, 0.15)' } : null),
+    ...(Platform.OS === 'web' ? { boxShadow: `0px 0px 40px ${colors.scheme === 'dark' ? 'rgba(0, 0, 0, 0.5)' : withAlpha(colors.accent, 0.15)}` } : null),
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

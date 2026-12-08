@@ -1,14 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { colors, fonts } from '@/constants/theme';
+import { gifNote, parseNote, stickerNote } from '@/lib/gifs';
 import { useMemories, type HeartTarget, type Target } from '@/data/store';
 import { confirm, notify } from '@/utils/confirm';
 import { timeAgo } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
 
 import { AuthorAvatar, PersonAvatar } from './author';
+import { FloatingHearts, haptic } from './effects';
+import { StickerPicker } from './sticker-picker';
 import { AppText } from './ui';
 
 /** Heart button + who hearted it. */
@@ -18,10 +22,19 @@ export function HeartBar({ kind, id }: { kind: HeartTarget; id: string }) {
   const liked = mine.some((h) => h.userId === me);
   const count = comments.filter((c) => c.kind === kind && c.targetId === id).length;
 
-  const toggle = () => toggleHeart(kind, id).catch((e) => notify('Could not save', errorMessage(e)));
+  const [burst, setBurst] = useState(0);
+  const toggle = () => {
+    if (!liked) {
+      setBurst((b) => b + 1);
+      haptic('medium');
+    } else haptic('light');
+    toggleHeart(kind, id).catch((e) => notify('Could not save', errorMessage(e)));
+  };
 
   return (
     <View style={styles.bar}>
+      <View>
+      <FloatingHearts burst={burst} />
       <Pressable
         onPress={toggle}
         style={({ pressed }) => [styles.heartBtn, liked && styles.heartOn, pressed && { transform: [{ scale: 0.94 }] }]}
@@ -32,6 +45,7 @@ export function HeartBar({ kind, id }: { kind: HeartTarget; id: string }) {
           {mine.length}
         </AppText>
       </Pressable>
+      </View>
       <View style={styles.likers}>
         {mine.map((h, i) =>
           people[h.userId] ? (
@@ -67,14 +81,15 @@ export function CommentThread({
   const { comments, people, me, addComment, deleteComment } = useMemories();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [picker, setPicker] = useState(false);
   const thread = comments.filter((c) => c.kind === kind && c.targetId === id);
 
-  const send = async () => {
-    if (!text.trim() || sending) return;
+  const send = async (body = text) => {
+    if (!body.trim() || sending) return;
     setSending(true);
     try {
-      await addComment(kind, id, text);
-      setText('');
+      await addComment(kind, id, body);
+      if (body === text) setText('');
     } catch (e) {
       notify('Could not send', errorMessage(e));
     } finally {
@@ -103,17 +118,41 @@ export function CommentThread({
         return (
           <View key={c.id} style={[styles.row, own && styles.rowOwn]}>
             <AuthorAvatar userId={c.userId} size={32} />
-            <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
-              <View style={styles.meta}>
-                <AppText variant="label" color={own ? colors.onAccent : colors.accent}>
-                  {person?.name ?? 'Someone'}
-                </AppText>
-                <AppText variant="label" color={own ? 'rgba(255,255,255,0.75)' : colors.textSecondary}>
-                  {timeAgo(c.createdAt)}
-                </AppText>
-              </View>
-              <AppText color={own ? colors.onAccent : colors.text}>{c.body}</AppText>
-            </View>
+            {(() => {
+              const note = parseNote(c.body);
+              if (note.kind !== 'text') {
+                // Stickers and GIFs float on their own, without a bubble.
+                const w = note.kind === 'sticker' ? 110 : Math.min(220, note.width);
+                const h = note.kind === 'sticker' ? 110 : (w * note.height) / Math.max(1, note.width);
+                return (
+                  <View style={[styles.media, own && { alignItems: 'flex-end' }]}>
+                    <Image
+                      source={{ uri: note.url }}
+                      style={{ width: w, height: h, borderRadius: note.kind === 'gif' ? 16 : 0 }}
+                      contentFit="contain"
+                      transition={200}
+                      accessibilityLabel={note.kind === 'sticker' ? 'Sticker' : 'GIF'}
+                    />
+                    <AppText variant="label" color={colors.textSecondary}>
+                      {person?.name ?? 'Someone'} · {timeAgo(c.createdAt)}
+                    </AppText>
+                  </View>
+                );
+              }
+              return (
+                <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
+                  <View style={styles.meta}>
+                    <AppText variant="label" color={own ? colors.onAccent : colors.accent}>
+                      {person?.name ?? 'Someone'}
+                    </AppText>
+                    <AppText variant="label" color={own ? 'rgba(255,255,255,0.75)' : colors.textSecondary}>
+                      {timeAgo(c.createdAt)}
+                    </AppText>
+                  </View>
+                  <AppText color={own ? colors.onAccent : colors.text}>{c.body}</AppText>
+                </View>
+              );
+            })()}
             {own && (
               <Pressable onPress={() => remove(c.id)} hitSlop={8} accessibilityLabel="Delete note">
                 <Ionicons name="trash-outline" size={16} color={colors.textSecondary} />
@@ -124,6 +163,12 @@ export function CommentThread({
       })}
 
       <View style={styles.composer}>
+        <Pressable
+          onPress={() => setPicker(true)}
+          style={({ pressed }) => [styles.stickerBtn, pressed && { opacity: 0.7 }]}
+          accessibilityLabel="Send a sticker or GIF">
+          <Ionicons name="happy-outline" size={22} color={colors.accent} />
+        </Pressable>
         <TextInput
           value={text}
           onChangeText={setText}
@@ -142,13 +187,19 @@ export function CommentThread({
           }}
         />
         <Pressable
-          onPress={send}
+          onPress={() => send()}
           disabled={!text.trim() || sending}
           style={[styles.send, (!text.trim() || sending) && { opacity: 0.4 }]}
           accessibilityLabel="Send note">
           <Ionicons name="send" size={18} color={colors.onAccent} />
         </Pressable>
       </View>
+
+      <StickerPicker
+        visible={picker}
+        onClose={() => setPicker(false)}
+        onPick={(p) => send(p.kind === 'sticker' ? stickerNote(p.code) : gifNote(p))}
+      />
     </View>
   );
 }
@@ -187,6 +238,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 15,
     color: colors.text,
+  },
+  media: { maxWidth: '78%', gap: 4 },
+  stickerBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   send: {
     width: 44,

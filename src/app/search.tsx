@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { noteSummary } from '@/lib/gifs';
 import { DateField } from '@/components/date-field';
 import { EntryCard } from '@/components/entry-card';
 import { MemoryRow } from '@/components/timeline';
@@ -41,7 +42,7 @@ export default function SearchScreen() {
   const results = useMemo(() => {
     if (!words.length) return { memories: [] as Memory[], entries: [] as Entry[], wishes: [] as BucketItem[] };
     const notesFor = (kind: string, id: string) =>
-      comments.filter((c) => c.kind === kind && c.targetId === id).map((c) => c.body).join(' ');
+      comments.filter((c) => c.kind === kind && c.targetId === id).map((c) => noteSummary(c.body)).join(' ');
     return {
       memories: memories
         .filter((m) =>

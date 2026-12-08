@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSh
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/date-field';
+import { StickerPicker } from '@/components/sticker-picker';
 import { AppText, Button, Chip, MemoryPhoto, type IconName } from '@/components/ui';
 import { colors, fonts, spacing, type Tone } from '@/constants/theme';
 import { useMemories } from '@/data/store';
@@ -18,7 +19,7 @@ const TONES: Tone[] = ['rose', 'peach', 'lavender', 'sky', 'sage', 'sunset'];
 const MAX_PHOTOS = 10;
 
 /** A photo in the form: either already saved (`path`) or newly picked (`uri`). */
-type FormPhoto = { key: string; path?: string; uri?: string };
+type FormPhoto = { key: string; path?: string; uri?: string; gif?: boolean };
 
 /** 06 · Add memory — or edit one with `/new-memory?id=…` */
 export default function MemoryFormScreen() {
@@ -38,6 +39,7 @@ export default function MemoryFormScreen() {
   const [chapterId, setChapterId] = useState(editing?.chapterId ?? presetChapter ?? ongoing?.id ?? '');
   const [photos, setPhotos] = useState<FormPhoto[]>(() => (editing?.photos ?? []).map((path) => ({ key: path, path })));
   const [picking, setPicking] = useState(false);
+  const [gifPicker, setGifPicker] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
 
   const todayISO = toISO(today());
@@ -48,7 +50,7 @@ export default function MemoryFormScreen() {
     setPicking(true);
     try {
       const picked = await pickPhotos(MAX_PHOTOS - photos.length);
-      setPhotos((prev) => [...prev, ...picked.map((p) => ({ key: p.uri, uri: p.uri }))].slice(0, MAX_PHOTOS));
+      setPhotos((prev) => [...prev, ...picked.map((p) => ({ key: p.uri, uri: p.uri, gif: p.gif }))].slice(0, MAX_PHOTOS));
     } catch (e) {
       notify('Could not open photos', errorMessage(e));
     } finally {
@@ -68,7 +70,7 @@ export default function MemoryFormScreen() {
         } else if (p.uri) {
           uploaded += 1;
           setProgress(`Uploading photo ${uploaded}/${newCount}…`);
-          paths.push(await uploadPhoto(p.uri, chapterId));
+          paths.push(await uploadPhoto(p.uri, chapterId, { gif: p.gif }));
         }
       }
       setProgress('Saving…');
@@ -146,6 +148,14 @@ export default function MemoryFormScreen() {
                 <Ionicons name={picking ? 'hourglass-outline' : 'add'} size={26} color={colors.accent} />
                 <AppText variant="label" color={colors.accent}>
                   {picking ? 'Preparing…' : 'Add photos'}
+                </AppText>
+              </Pressable>
+            )}
+            {photos.length < MAX_PHOTOS && (
+              <Pressable onPress={() => setGifPicker(true)} style={styles.addPhoto} accessibilityLabel="Add a GIF or sticker">
+                <Ionicons name="happy-outline" size={24} color={colors.accent} />
+                <AppText variant="label" color={colors.accent}>
+                  GIF / sticker
                 </AppText>
               </Pressable>
             )}
@@ -240,6 +250,13 @@ export default function MemoryFormScreen() {
           <Button label={editing ? 'Save changes' : 'Save memory'} onPress={save} disabled={!canSave} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <StickerPicker
+        visible={gifPicker}
+        initialTab="gifs"
+        onClose={() => setGifPicker(false)}
+        onPick={(g) => setPhotos((prev) => [...prev, { key: g.url, path: g.url }].slice(0, MAX_PHOTOS))}
+      />
     </SafeAreaView>
   );
 }
