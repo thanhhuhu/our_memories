@@ -60,12 +60,12 @@ export function SnapPhoto({ snap, size = 'thumb', style, showMeta = true }: { sn
   );
 }
 
-/** Home: the newest snap from your partner (or yours) and a big camera button. */
+/** Home: the newest snap (from either of you) and a big camera button. */
 export function SnapCard() {
   const { snaps, available } = useSnaps();
-  const { me, mode } = useMemories();
+  const { mode } = useMemories();
   if (mode === 'cloud' && !available) return null;
-  const latest = snaps.find((s) => s.userId !== me) ?? snaps[0];
+  const latest = snaps[0]; // always the newest one (the list is kept newest-first)
 
   return (
     <View style={{ gap: 12 }}>
