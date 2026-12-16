@@ -117,11 +117,11 @@ Chạy thử ngay: tab **Actions** → chọn workflow → **Run workflow**.
 
 **Snap**: ở trang chủ bấm **Snap now**, chụp ảnh, gõ vài chữ rồi gửi. Snap mới nhất của người kia hiện ngay trên trang chủ của bạn; bấm **See all** để xem lại tất cả.
 
-**Thông báo** sẽ báo khi người kia gửi snap, viết nhật ký, thêm kỷ niệm, để lại ghi chú hoặc thả tim. Ngoài ra, 8 giờ sáng (giờ Việt Nam) app nhắc trước ngày kỷ niệm 1 tuần và 1 ngày, chúc mừng đúng ngày, báo mỗi 100 ngày và mỗi tháng.
+**Thông báo** sẽ báo khi người kia gửi snap, viết nhật ký, thêm kỷ niệm hoặc giai đoạn, thêm điều ước, đồ cần mua hay tiền tiết kiệm, để lại ghi chú hoặc thả tim. Khi người kia **sửa** (kỷ niệm, giai đoạn, nhật ký, điều ước, đánh dấu xong điều ước hay món đồ, đổi tên/ảnh đại diện) hoặc **xoá** (snap, kỷ niệm, giai đoạn, nhật ký, điều ước) bạn cũng nhận được thông báo. Sửa cùng một thứ nhiều lần thì thông báo mới thay cho cái cũ, không bị dồn. Ngoài ra, 8 giờ sáng (giờ Việt Nam) app nhắc trước ngày kỷ niệm 1 tuần và 1 ngày, chúc mừng đúng ngày, báo mỗi 100 ngày và mỗi tháng.
 
 Cài đặt (làm 1 lần):
 
-1. **Database**: trong Supabase → SQL Editor, chạy file `supabase/migrations/005_snaps_push.sql`.
+1. **Database**: trong Supabase → SQL Editor, chạy file `supabase/migrations/005_snaps_push.sql`, rồi chạy tiếp `supabase/migrations/006_push_on_changes.sql` (thông báo khi sửa/xoá).
 2. **Tạo cặp khoá VAPID**: trong thư mục project chạy
    ```
    npx web-push generate-vapid-keys
